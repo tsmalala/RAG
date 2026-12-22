@@ -1,0 +1,8 @@
+1.Chuncking.py
+
+- Chuncking basique: decoupage des documents ".md" de 2000 caracteres.
+
+2.retrieval.py
+
+- Ignorer les url et les non alphabets dans index.json
+- Sauvegarder les resultats dans une liste de set() ou il n'y aura pas de mot redondant pour chaque index.
