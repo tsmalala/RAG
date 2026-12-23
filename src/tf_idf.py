@@ -15,11 +15,10 @@ def extract_unique_words_all_document() -> list[str]:
 
     with open("index.json", "r") as f:
         content:str = json.load(f)
-        for item in content:
-            clean_words = re.sub(r"\[.*?\]\(https?://.*?\)", "", item["text"])
-            words = set(re.findall(r"[^\W\d_]+", clean_words.lower()))
+    for item in content:
+        words = set(get_clean_words(item["text"]))
 
-            set_all_doc.update(words)
+        set_all_doc.update(words)
     return set_all_doc
 
 def check_word_in_doc(all_word) -> dict[str, int]:

@@ -32,5 +32,9 @@ def extract_unique_words_per_document() -> list[str]:
             set_words.append(set(re.findall(r"[^\W\d_]+", clean_words.lower())))
     return set_words
 
+question = "What determines whether vLLM's sampler returns Pythonized results or deferred Pythonization arguments?"
+
+tf_idf_question = calculate_tf_idf(question)
+
 # print(extract_unique_words_per_document())
 
