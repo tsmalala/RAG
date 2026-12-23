@@ -1,8 +1,40 @@
 1.Chuncking.py
-
 - Chuncking basique: decoupage des documents ".md" de 2000 caracteres.
 
 2.retrieval.py
 
-- Ignorer les url et les non alphabets dans index.json
-- Sauvegarder les resultats dans une liste de set() ou il n'y aura pas de mot redondant pour chaque index.
+. First of all, we take one question and calculate the tf_idf of this one.
+. We learn about cosine similarity concept.
+. A cosine similarity is importante here for our underdanding of a sentence's sens.
+So we compare the vector between the question and all the chuncks and the most revelant result is the answer.
+Fornule:
+        cosine similarity = A.B / |A|.|B|
+|A|: the length of the vector A
+|B|: the length of the vector B
+
+Concept:
+    We compare the question with all the chuncks.
+    We take the highest vector value.
+
+3.  tf_idf.py
+We calculated the tf_idf of the index.json.
+
+tf:
+. calculate_tf():
+    - We load the index.json and applicated this following formule:
+    tf = number_of_redondance_word / number_of_all_document
+. calculate_tf_question():
+    - We take a paramameter and we calculate the tf of this one.
+
+idf:
+. calculate_idf():
+    - We calculate the idf of the index.json, so we used this following formule:
+    idf = log(number_of_document / number_of_redondance_word)
+
+tf-idf:
+. calculate_tf_idf():
+    - We save all the chuncks in a dictionary, where we can found all the word that we can see in it.
+    And each word associates with his tf_idf.
+    Here if the tf_idf formule:
+        tf_idf = tf * idf
+    - We have a choice between having a parameter to calculate or just calculate treat the index.json

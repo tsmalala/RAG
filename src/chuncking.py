@@ -14,7 +14,7 @@ class Chunk:
 def take_all_file() -> list[str]:
     md_files:list[str] = []
 
-    p = Path("vllm-0.10.1")
+    p = Path("data/raw/vllm-0.10.1")
     for file in p.rglob("*.md"):
         md_files.append(str(file))
     return md_files
