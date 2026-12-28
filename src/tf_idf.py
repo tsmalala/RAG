@@ -5,7 +5,6 @@ from collections import Counter
 
 
 def get_clean_words(item: str) -> str:
-
     clean_words = re.sub(r"\[.*?\]\(https?://.*?\)", "", item)
     return re.findall(r"[^\W\d_]+", clean_words.lower())
 

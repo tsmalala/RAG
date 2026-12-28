@@ -1,5 +1,10 @@
 1.Chuncking.py
 - Chuncking basique: decoupage des documents ".md" de 2000 caracteres.
+- Ajout des fichiers .py (codes):
+    . Decouper par Class
+    . Si une fonction est coupee, on diminue la longueur du chunk jusqu'a la prochaine fin d'une fontion,
+on ne veut pas qu'une fontion soit couper pour avoir le maximum sens du code.
+
 
 2.retrieval.py
 
