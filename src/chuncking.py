@@ -114,11 +114,11 @@ def read_file(list_files: list[str]) -> list[Chunk]:
     max_length: int = 2000
 
     docs = indexing_docs(list_files[0], max_length)
-    codes = indexing_codes(list_files[1], max_length)
+    # codes = indexing_codes(list_files[1], max_length)
 
-    # chunks = docs + codes
+    chunks = docs
 
-    return codes
+    return chunks
 
 
 def save_chunks(chunks: list[Chunk]) -> None:

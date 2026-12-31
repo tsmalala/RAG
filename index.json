@@ -4,118 +4,305 @@
         "file": "data/raw/vllm-0.10.1/setup.py",
         "class_name": "",
         "function_name": "",
-        "code": "ROOT_DIR = Path(__file__).parent"
+        "code": "ROOT_DIR = Path(__file__).parent\nlogger = logging.getLogger(__name__)\nenvs = load_module_from_path('envs', os.path.join(ROOT_DIR, 'vllm', 'envs.py'))\nVLLM_TARGET_DEVICE = envs.VLLM_TARGET_DEVICE\nif sys.platform.startswith(\"darwin\") and VLLM_TARGET_DEVICE != \"cpu\":\n    logger.warning(\n        \"VLLM_TARGET_DEVICE automatically set to `cpu` due to macOS\")\n    VLLM_TARGET_DEVICE = \"cpu\"\nelif not (sys.platform.startswith(\"linux\")\n          or sys.platform.startswith(\"darwin\")):\n    logger.warning(\n        \"vLLM only supports Linux platform (including WSL) and MacOS.\"\n        \"Building on %s, \"\n        \"so vLLM may not be able to run correctly\", sys.platform)\n    VLLM_TARGET_DEVICE = \"empty\"\nelif (sys.platform.startswith(\"linux\") and torch.version.cuda is None\n      and os.getenv(\"VLLM_TARGET_DEVICE\") is None\n      and torch.version.hip is None):\n    # if cuda or hip is not available and VLLM_TARGET_DEVICE is not set,\n    # fallback to cpu\n    VLLM_TARGET_DEVICE = \"cpu\"\nMAIN_CUDA_VERSION = \"12.8\"\next_modules = []\nif _is_cuda() or _is_hip():\n    ext_modules.append(CMakeExtension(name=\"vllm._moe_C\"))\nif _is_hip():\n    ext_modules.append(CMakeExtension(name=\"vllm._rocm_C\"))\nif _is_cuda():\n    ext_modules.append(CMakeExtension(name=\"vllm.vllm_flash_attn._vllm_fa2_C\"))\n    if envs.VLLM_USE_PRECOMPILED or get_nvcc_cuda_version() >= Version(\"12.3\"):\n        # FA3 requires CUDA 12.3 or later\n        ext_modules.append(\n            CMakeExtension(name=\"vllm.vllm_flash_attn._vllm_fa3_C\"))\n        # Optional since this doesn't get built (produce an .so file) when\n        # not targeting a hopper system\n        ext_modules.append(\n            CMakeExtension(name=\"vllm._flashmla_C\", optional=True))\n    ext_modules.append(CMakeExtension(name=\"vllm.cumem_allocator\"))\nif _build_custom_ops():\n    ext_modules.append(CMakeExtension(name=\"vllm._C\"))\n",
+        "index_start": 32,
+        "index_end": 32
     },
     {
         "chunk_id": 1,
         "file": "data/raw/vllm-0.10.1/setup.py",
         "class_name": "",
         "function_name": "",
-        "code": "logger = logging.getLogger(__name__)"
+        "code": "package_data = {\n    \"vllm\": [\n        \"py.typed\",\n        \"model_executor/layers/fused_moe/configs/*.json\",\n        \"model_executor/layers/quantization/utils/configs/*.json\",\n    ]\n}\nif envs.VLLM_USE_PRECOMPILED:\n    assert _is_cuda(), \"VLLM_USE_PRECOMPILED is only supported for CUDA builds\"\n    wheel_location = os.getenv(\"VLLM_PRECOMPILED_WHEEL_LOCATION\", None)\n    if wheel_location is not None:\n        wheel_url = wheel_location\n    else:\n        base_commit = precompiled_wheel_utils.get_base_commit_in_main_branch()\n        wheel_url = f\"https://wheels.vllm.ai/{base_commit}/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n        from urllib.request import urlopen\n        try:\n            with urlopen(wheel_url) as resp:\n                if resp.status != 200:\n                    wheel_url = \"https://wheels.vllm.ai/nightly/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n        except Exception as e:\n            print(f\"[warn] Falling back to nightly wheel: {e}\")\n            wheel_url = \"https://wheels.vllm.ai/nightly/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n\n    patch = precompiled_wheel_utils.extract_precompiled_and_patch_package(\n        wheel_url)\n    for pkg, files in patch.items():\n        package_data.setdefault(pkg, []).extend(files)\nif _no_device():\n    ext_modules = []\nif not ext_modules:\n    cmdclass = {}\nelse:\n    cmdclass = {\n        \"build_ext\":\n        precompiled_build_ext if envs.VLLM_USE_PRECOMPILED else cmake_build_ext\n    }\n",
+        "index_start": 631,
+        "index_end": 631
     },
     {
         "chunk_id": 2,
         "file": "data/raw/vllm-0.10.1/setup.py",
         "class_name": "",
         "function_name": "",
-        "code": "envs = load_module_from_path('envs', os.path.join(ROOT_DIR, 'vllm', 'envs.py'))"
+        "code": "setup(\n    # static metadata should rather go in pyproject.toml\n    version=get_vllm_version(),\n    ext_modules=ext_modules,\n    install_requires=get_requirements(),\n    extras_require={\n        \"bench\": [\"pandas\", \"datasets\"],\n        \"tensorizer\": [\"tensorizer==2.10.1\"],\n        \"fastsafetensors\": [\"fastsafetensors >= 0.1.10\"],\n        \"runai\":\n        [\"runai-model-streamer >= 0.13.3\", \"runai-model-streamer-s3\", \"boto3\"],\n        \"audio\": [\"librosa\", \"soundfile\",\n                  \"mistral_common[audio]\"],  # Required for audio processing\n        \"video\": [],  # Kept for backwards compatibility\n        # FlashInfer should be updated together with the Dockerfile\n        \"flashinfer\": [\"flashinfer-python==0.2.11\"],\n    },\n    cmdclass=cmdclass,\n    package_data=package_data,\n)\n",
+        "index_start": 673,
+        "index_end": 673
     },
     {
         "chunk_id": 3,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "VLLM_TARGET_DEVICE = envs.VLLM_TARGET_DEVICE"
+        "class_name": "CMakeExtension",
+        "function_name": "__init__",
+        "code": "def __init__(self, name: str, cmake_lists_dir: str = '.', **kwa) -> None:\n        super().__init__(name, sources=[], py_limited_api=True, **kwa)\n        self.cmake_lists_dir = os.path.abspath(cmake_lists_dir)",
+        "index_start": 89,
+        "index_end": 89
     },
     {
         "chunk_id": 4,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if sys.platform.startswith(\"darwin\") and VLLM_TARGET_DEVICE != \"cpu\":\n    logger.warning(\n        \"VLLM_TARGET_DEVICE automatically set to `cpu` due to macOS\")\n    VLLM_TARGET_DEVICE = \"cpu\"\nelif not (sys.platform.startswith(\"linux\")\n          or sys.platform.startswith(\"darwin\")):\n    logger.warning(\n        \"vLLM only supports Linux platform (including WSL) and MacOS.\"\n        \"Building on %s, \"\n        \"so vLLM may not be able to run correctly\", sys.platform)\n    VLLM_TARGET_DEVICE = \"empty\"\nelif (sys.platform.startswith(\"linux\") and torch.version.cuda is None\n      and os.getenv(\"VLLM_TARGET_DEVICE\") is None\n      and torch.version.hip is None):\n    # if cuda or hip is not available and VLLM_TARGET_DEVICE is not set,\n    # fallback to cpu\n    VLLM_TARGET_DEVICE = \"cpu\""
+        "class_name": "cmake_build_ext",
+        "function_name": "compute_num_jobs",
+        "code": "def compute_num_jobs(self):\n        # `num_jobs` is either the value of the MAX_JOBS environment variable\n        # (if defined) or the number of CPUs available.\n        num_jobs = envs.MAX_JOBS\n        if num_jobs is not None:\n            num_jobs = int(num_jobs)\n            logger.info(\"Using MAX_JOBS=%d as the number of jobs.\", num_jobs)\n        else:\n            try:\n                # os.sched_getaffinity() isn't universally available, so fall\n                #  back to os.cpu_count() if we get an error here.\n                num_jobs = len(os.sched_getaffinity(0))\n            except AttributeError:\n                num_jobs = os.cpu_count()\n\n        nvcc_threads = None\n        if _is_cuda() and get_nvcc_cuda_version() >= Version(\"11.2\"):\n            # `nvcc_threads` is either the value of the NVCC_THREADS\n            # environment variable (if defined) or 1.\n            # when it is set, we reduce `num_jobs` to avoid\n            # overloading the system.\n            nvcc_threads = envs.NVCC_THREADS\n            if nvcc_threads is not None:\n                nvcc_threads = int(nvcc_threads)\n                logger.info(\n                    \"Using NVCC_THREADS=%d as the number of nvcc threads.\",\n                    nvcc_threads)\n            else:\n                nvcc_threads = 1\n            num_jobs = max(1, num_jobs // nvcc_threads)\n\n        return num_jobs, nvcc_threads",
+        "index_start": 101,
+        "index_end": 101
     },
     {
         "chunk_id": 5,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "MAIN_CUDA_VERSION = \"12.8\""
+        "class_name": "cmake_build_ext",
+        "function_name": "configure",
+        "code": "def configure(self, ext: CMakeExtension) -> None:\n        # If we've already configured using the CMakeLists.txt for\n        # this extension, exit early.\n        if ext.cmake_lists_dir in cmake_build_ext.did_config:\n            return\n\n        cmake_build_ext.did_config[ext.cmake_lists_dir] = True\n\n        # Select the build type.\n        # Note: optimization level + debug info are set by the build type\n        default_cfg = \"Debug\" if self.debug else \"RelWithDebInfo\"\n        cfg = envs.CMAKE_BUILD_TYPE or default_cfg\n\n        cmake_args = [\n            '-DCMAKE_BUILD_TYPE={}'.format(cfg),\n            '-DVLLM_TARGET_DEVICE={}'.format(VLLM_TARGET_DEVICE),\n        ]\n\n        verbose = envs.VERBOSE\n        if verbose:\n            cmake_args += ['-DCMAKE_VERBOSE_MAKEFILE=ON']\n\n        if is_sccache_available():\n            cmake_args += [\n                '-DCMAKE_C_COMPILER_LAUNCHER=sccache',\n                '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache',\n                '-DCMAKE_CUDA_COMPILER_LAUNCHER=sccache',\n                '-DCMAKE_HIP_COMPILER_LAUNCHER=sccache',\n            ]\n        elif is_ccache_available():\n            cmake_args += [\n                '-DCMAKE_C_COMPILER_LAUNCHER=ccache',\n                '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache',\n                '-DCMAKE_CUDA_COMPILER_LAUNCHER=ccache',\n                '-DCMAKE_HIP_COMPILER_LAUNCHER=ccache',\n            ]\n\n        # Pass the python executable to cmake so it can find an exact\n        # match.\n        cmake_args += ['-DVLLM_PYTHON_EXECUTABLE={}'.format(sys.executable)]\n\n        # Pass the python path to cmake so it can reuse the build dependencies\n        # on subsequent calls to python.\n        cmake_args += ['-DVLLM_PYTHON_PATH={}'.format(\":\".join(sys.path))]\n\n        # Override the base directory for FetchContent downloads to $ROOT/.deps\n        # This allows sharing dependencies between profiles,\n        # and plays more nicely with sccache.\n",
+        "index_start": 137,
+        "index_end": 137
     },
     {
         "chunk_id": 6,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "_read_requirements",
-        "code": "def _read_requirements(filename: str) -> list[str]:\n        with open(requirements_dir / filename) as f:\n            requirements = f.read().strip().split(\"\\n\")\n        resolved_requirements = []\n        for line in requirements:\n            if line.startswith(\"-r \"):\n                resolved_requirements += _read_requirements(line.split()[1])\n            elif not line.startswith(\"--\") and not line.startswith(\n                    \"#\") and line.strip() != \"\":\n                resolved_requirements.append(line)\n        return resolved_requirements"
+        "class_name": "cmake_build_ext",
+        "function_name": "configure",
+        "code": "        # To override this, set the FETCHCONTENT_BASE_DIR environment variable.\n        fc_base_dir = os.path.join(ROOT_DIR, \".deps\")\n        fc_base_dir = os.environ.get(\"FETCHCONTENT_BASE_DIR\", fc_base_dir)\n        cmake_args += ['-DFETCHCONTENT_BASE_DIR={}'.format(fc_base_dir)]\n\n        #\n        # Setup parallelism and build tool\n        #\n        num_jobs, nvcc_threads = self.compute_num_jobs()\n\n        if nvcc_threads:\n            cmake_args += ['-DNVCC_THREADS={}'.format(nvcc_threads)]\n\n        if is_ninja_available():\n            build_tool = ['-G', 'Ninja']\n            cmake_args += [\n                '-DCMAKE_JOB_POOL_COMPILE:STRING=compile',\n                '-DCMAKE_JOB_POOLS:STRING=compile={}'.format(num_jobs),\n            ]\n        else:\n            # Default build tool to whatever cmake picks.\n            build_tool = []\n        # Make sure we use the nvcc from CUDA_HOME\n        if _is_cuda():\n            cmake_args += [f'-DCMAKE_CUDA_COMPILER={CUDA_HOME}/bin/nvcc']\n        subprocess.check_call(\n            ['cmake', ext.cmake_lists_dir, *build_tool, *cmake_args],\n            cwd=self.build_temp)",
+        "index_start": 185,
+        "index_end": 185
     },
     {
         "chunk_id": 7,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "ext_modules = []"
+        "class_name": "cmake_build_ext",
+        "function_name": "build_extensions",
+        "code": "def build_extensions(self) -> None:\n        # Ensure that CMake is present and working\n        try:\n            subprocess.check_output(['cmake', '--version'])\n        except OSError as e:\n            raise RuntimeError('Cannot find CMake executable') from e\n\n        # Create build directory if it does not exist.\n        if not os.path.exists(self.build_temp):\n            os.makedirs(self.build_temp)\n\n        targets = []\n\n        def target_name(s: str) -> str:\n            return s.removeprefix(\"vllm.\").removeprefix(\"vllm_flash_attn.\")\n\n        # Build all the extensions\n        for ext in self.extensions:\n            self.configure(ext)\n            targets.append(target_name(ext.name))\n\n        num_jobs, _ = self.compute_num_jobs()\n\n        build_args = [\n            \"--build\",\n            \".\",\n            f\"-j={num_jobs}\",\n            *[f\"--target={name}\" for name in targets],\n        ]\n\n        subprocess.check_call([\"cmake\", *build_args], cwd=self.build_temp)\n\n        # Install the libraries\n        for ext in self.extensions:\n            # Install the extension into the proper location\n            outdir = Path(self.get_ext_fullpath(ext.name)).parent.absolute()\n\n            # Skip if the install directory is the same as the build directory\n            if outdir == self.build_temp:\n                continue\n\n            # CMake appends the extension prefix to the install path,\n            # and outdir already contains that prefix, so we need to remove it.\n            prefix = outdir\n            for _ in range(ext.name.count('.')):\n                prefix = prefix.parent\n\n            # prefix here should actually be the same for all components\n            install_args = [\n                \"cmake\", \"--install\", \".\", \"--prefix\", prefix, \"--component\",\n                target_name(ext.name)\n            ]\n            subprocess.check_call(install_args, cwd=self.build_temp)",
+        "index_start": 214,
+        "index_end": 214
     },
     {
         "chunk_id": 8,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if _is_cuda() or _is_hip():\n    ext_modules.append(CMakeExtension(name=\"vllm._moe_C\"))"
+        "class_name": "cmake_build_ext",
+        "function_name": "run",
+        "code": "def run(self):\n        # First, run the standard build_ext command to compile the extensions\n        super().run()\n\n        # copy vllm/vllm_flash_attn/**/*.py from self.build_lib to current\n        # directory so that they can be included in the editable build\n        import glob\n        files = glob.glob(os.path.join(self.build_lib, \"vllm\",\n                                       \"vllm_flash_attn\", \"**\", \"*.py\"),\n                          recursive=True)\n        for file in files:\n            dst_file = os.path.join(\"vllm/vllm_flash_attn\",\n                                    file.split(\"vllm/vllm_flash_attn/\")[-1])\n            print(f\"Copying {file} to {dst_file}\")\n            os.makedirs(os.path.dirname(dst_file), exist_ok=True)\n            self.copy_file(file, dst_file)",
+        "index_start": 268,
+        "index_end": 268
     },
     {
         "chunk_id": 9,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if _is_hip():\n    ext_modules.append(CMakeExtension(name=\"vllm._rocm_C\"))"
+        "class_name": "precompiled_build_ext",
+        "function_name": "run",
+        "code": "def run(self) -> None:\n        assert _is_cuda(\n        ), \"VLLM_USE_PRECOMPILED is only supported for CUDA builds\"",
+        "index_start": 289,
+        "index_end": 289
     },
     {
         "chunk_id": 10,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if _is_cuda():\n    ext_modules.append(CMakeExtension(name=\"vllm.vllm_flash_attn._vllm_fa2_C\"))\n    if envs.VLLM_USE_PRECOMPILED or get_nvcc_cuda_version() >= Version(\"12.3\"):\n        # FA3 requires CUDA 12.3 or later\n        ext_modules.append(\n            CMakeExtension(name=\"vllm.vllm_flash_attn._vllm_fa3_C\"))\n        # Optional since this doesn't get built (produce an .so file) when\n        # not targeting a hopper system\n        ext_modules.append(\n            CMakeExtension(name=\"vllm._flashmla_C\", optional=True))\n    ext_modules.append(CMakeExtension(name=\"vllm.cumem_allocator\"))"
+        "class_name": "precompiled_build_ext",
+        "function_name": "build_extensions",
+        "code": "def build_extensions(self) -> None:\n        print(\"Skipping build_ext: using precompiled extensions.\")\n        return",
+        "index_start": 293,
+        "index_end": 293
     },
     {
         "chunk_id": 11,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if _build_custom_ops():\n    ext_modules.append(CMakeExtension(name=\"vllm._C\"))"
+        "class_name": "precompiled_wheel_utils",
+        "function_name": "extract_precompiled_and_patch_package",
+        "code": "def extract_precompiled_and_patch_package(wheel_url_or_path: str) -> dict:\n        import tempfile\n        import zipfile\n\n        temp_dir = None\n        try:\n            if not os.path.isfile(wheel_url_or_path):\n                wheel_filename = wheel_url_or_path.split(\"/\")[-1]\n                temp_dir = tempfile.mkdtemp(prefix=\"vllm-wheels\")\n                wheel_path = os.path.join(temp_dir, wheel_filename)\n                print(f\"Downloading wheel from {wheel_url_or_path} \"\n                      f\"to {wheel_path}\")\n                from urllib.request import urlretrieve\n                urlretrieve(wheel_url_or_path, filename=wheel_path)\n            else:\n                wheel_path = wheel_url_or_path\n                print(f\"Using existing wheel at {wheel_path}\")\n\n            package_data_patch = {}\n\n            with zipfile.ZipFile(wheel_path) as wheel:\n                files_to_copy = [\n                    \"vllm/_C.abi3.so\",\n                    \"vllm/_moe_C.abi3.so\",\n                    \"vllm/_flashmla_C.abi3.so\",\n                    \"vllm/vllm_flash_attn/_vllm_fa2_C.abi3.so\",\n                    \"vllm/vllm_flash_attn/_vllm_fa3_C.abi3.so\",\n                    \"vllm/cumem_allocator.abi3.so\",\n                ]\n\n                compiled_regex = re.compile(\n                    r\"vllm/vllm_flash_attn/(?:[^/.][^/]*/)*(?!\\.)[^/]*\\.py\")\n                file_members = list(\n                    filter(lambda x: x.filename in files_to_copy,\n                           wheel.filelist))\n                file_members += list(\n                    filter(lambda x: compiled_regex.match(x.filename),\n                           wheel.filelist))\n\n                for file in file_members:\n                    print(f\"[extract] {file.filename}\")\n                    target_path = os.path.join(\".\", file.filename)\n                    os.makedirs(os.path.dirname(target_path), exist_ok=True)\n                    with wheel.open(file.filename) as src, open(\n",
+        "index_start": 302,
+        "index_end": 302
     },
     {
         "chunk_id": 12,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "package_data = {\n    \"vllm\": [\n        \"py.typed\",\n        \"model_executor/layers/fused_moe/configs/*.json\",\n        \"model_executor/layers/quantization/utils/configs/*.json\",\n    ]\n}"
+        "class_name": "precompiled_wheel_utils",
+        "function_name": "extract_precompiled_and_patch_package",
+        "code": "                            target_path, \"wb\") as dst:\n                        shutil.copyfileobj(src, dst)\n\n                    pkg = os.path.dirname(file.filename).replace(\"/\", \".\")\n                    package_data_patch.setdefault(pkg, []).append(\n                        os.path.basename(file.filename))\n\n            return package_data_patch\n        finally:\n            if temp_dir is not None:\n                print(f\"Removing temporary directory {temp_dir}\")\n                shutil.rmtree(temp_dir)",
+        "index_start": 346,
+        "index_end": 346
     },
     {
         "chunk_id": 13,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if envs.VLLM_USE_PRECOMPILED:\n    assert _is_cuda(), \"VLLM_USE_PRECOMPILED is only supported for CUDA builds\"\n    wheel_location = os.getenv(\"VLLM_PRECOMPILED_WHEEL_LOCATION\", None)\n    if wheel_location is not None:\n        wheel_url = wheel_location\n    else:\n        base_commit = precompiled_wheel_utils.get_base_commit_in_main_branch()\n        wheel_url = f\"https://wheels.vllm.ai/{base_commit}/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n        from urllib.request import urlopen\n        try:\n            with urlopen(wheel_url) as resp:\n                if resp.status != 200:\n                    wheel_url = \"https://wheels.vllm.ai/nightly/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n        except Exception as e:\n            print(f\"[warn] Falling back to nightly wheel: {e}\")\n            wheel_url = \"https://wheels.vllm.ai/nightly/vllm-1.0.0.dev-cp38-abi3-manylinux1_x86_64.whl\"\n\n    patch = precompiled_wheel_utils.extract_precompiled_and_patch_package(\n        wheel_url)\n    for pkg, files in patch.items():\n        package_data.setdefault(pkg, []).extend(files)"
+        "class_name": "precompiled_wheel_utils",
+        "function_name": "get_base_commit_in_main_branch",
+        "code": "def get_base_commit_in_main_branch() -> str:\n        # Force to use the nightly wheel. This is mainly used for CI testing.\n        if envs.VLLM_TEST_USE_PRECOMPILED_NIGHTLY_WHEEL:\n            return \"nightly\"\n\n        try:\n            # Get the latest commit hash of the upstream main branch.\n            resp_json = subprocess.check_output([\n                \"curl\", \"-s\",\n                \"https://api.github.com/repos/vllm-project/vllm/commits/main\"\n            ]).decode(\"utf-8\")\n            upstream_main_commit = json.loads(resp_json)[\"sha\"]\n\n            # In Docker build context, .git may be immutable or missing.\n            if envs.VLLM_DOCKER_BUILD_CONTEXT:\n                return upstream_main_commit\n\n            # Check if the upstream_main_commit exists in the local repo\n            try:\n                subprocess.check_output(\n                    [\"git\", \"cat-file\", \"-e\", f\"{upstream_main_commit}\"])\n            except subprocess.CalledProcessError:\n                # If not present, fetch it from the remote repository.\n                # Note that this does not update any local branches,\n                # but ensures that this commit ref and its history are\n                # available in our local repo.\n                subprocess.check_call([\n                    \"git\", \"fetch\", \"https://github.com/vllm-project/vllm\",\n                    \"main\"\n                ])\n\n            # Then get the commit hash of the current branch that is the same as\n            # the upstream main commit.\n            current_branch = subprocess.check_output(\n                [\"git\", \"branch\", \"--show-current\"]).decode(\"utf-8\").strip()\n\n            base_commit = subprocess.check_output([\n                \"git\", \"merge-base\", f\"{upstream_main_commit}\", current_branch\n            ]).decode(\"utf-8\").strip()\n            return base_commit\n        except ValueError as err:\n            raise ValueError(err) from None\n        except Exception as err:\n            logger.warning(\n",
+        "index_start": 360,
+        "index_end": 360
     },
     {
         "chunk_id": 14,
         "file": "data/raw/vllm-0.10.1/setup.py",
-        "class_name": "",
-        "function_name": "",
-        "code": "if _no_device():\n    ext_modules = []"
+        "class_name": "precompiled_wheel_utils",
+        "function_name": "get_base_commit_in_main_branch",
+        "code": "                \"Failed to get the base commit in the main branch. \"\n                \"Using the nightly wheel. The libraries in this \"\n                \"wheel may not be compatible with your dev branch: %s\", err)\n            return \"nightly\"",
+        "index_start": 404,
+        "index_end": 404
     },
     {
         "chunk_id": 15,
         "file": "data/raw/vllm-0.10.1/setup.py",
         "class_name": "",
-        "function_name": "",
-        "code": "if not ext_modules:\n    cmdclass = {}\nelse:\n    cmdclass = {\n        \"build_ext\":\n        precompiled_build_ext if envs.VLLM_USE_PRECOMPILED else cmake_build_ext\n    }"
+        "function_name": "load_module_from_path",
+        "code": "def load_module_from_path(module_name, path):\n    spec = importlib.util.spec_from_file_location(module_name, path)\n    module = importlib.util.module_from_spec(spec)\n    sys.modules[module_name] = module\n    spec.loader.exec_module(module)\n    return module",
+        "index_start": 24,
+        "index_end": 24
     },
     {
         "chunk_id": 16,
         "file": "data/raw/vllm-0.10.1/setup.py",
         "class_name": "",
-        "function_name": "",
-        "code": "setup(\n    # static metadata should rather go in pyproject.toml\n    version=get_vllm_version(),\n    ext_modules=ext_modules,\n    install_requires=get_requirements(),\n    extras_require={\n        \"bench\": [\"pandas\", \"datasets\"],\n        \"tensorizer\": [\"tensorizer==2.10.1\"],\n        \"fastsafetensors\": [\"fastsafetensors >= 0.1.10\"],\n        \"runai\":\n        [\"runai-model-streamer >= 0.13.3\", \"runai-model-streamer-s3\", \"boto3\"],\n        \"audio\": [\"librosa\", \"soundfile\",\n                  \"mistral_common[audio]\"],  # Required for audio processing\n        \"video\": [],  # Kept for backwards compatibility\n        # FlashInfer should be updated together with the Dockerfile\n        \"flashinfer\": [\"flashinfer-python==0.2.11\"],\n    },\n    cmdclass=cmdclass,\n    package_data=package_data,\n)"
+        "function_name": "is_sccache_available",
+        "code": "def is_sccache_available() -> bool:\n    return which(\"sccache\") is not None and \\\n        not bool(int(os.getenv(\"VLLM_DISABLE_SCCACHE\", \"0\")))",
+        "index_start": 62,
+        "index_end": 62
+    },
+    {
+        "chunk_id": 17,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "is_ccache_available",
+        "code": "def is_ccache_available() -> bool:\n    return which(\"ccache\") is not None",
+        "index_start": 67,
+        "index_end": 67
+    },
+    {
+        "chunk_id": 18,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "is_ninja_available",
+        "code": "def is_ninja_available() -> bool:\n    return which(\"ninja\") is not None",
+        "index_start": 71,
+        "index_end": 71
+    },
+    {
+        "chunk_id": 19,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "is_url_available",
+        "code": "def is_url_available(url: str) -> bool:\n    from urllib.request import urlopen\n\n    status = None\n    try:\n        with urlopen(url) as f:\n            status = f.status\n    except Exception:\n        return False\n    return status == 200",
+        "index_start": 75,
+        "index_end": 75
+    },
+    {
+        "chunk_id": 20,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_no_device",
+        "code": "def _no_device() -> bool:\n    return VLLM_TARGET_DEVICE == \"empty\"",
+        "index_start": 410,
+        "index_end": 410
+    },
+    {
+        "chunk_id": 21,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_cuda",
+        "code": "def _is_cuda() -> bool:\n    has_cuda = torch.version.cuda is not None\n    return (VLLM_TARGET_DEVICE == \"cuda\" and has_cuda\n            and not (_is_neuron() or _is_tpu()))",
+        "index_start": 414,
+        "index_end": 414
+    },
+    {
+        "chunk_id": 22,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_hip",
+        "code": "def _is_hip() -> bool:\n    return (VLLM_TARGET_DEVICE == \"cuda\"\n            or VLLM_TARGET_DEVICE == \"rocm\") and torch.version.hip is not None",
+        "index_start": 420,
+        "index_end": 420
+    },
+    {
+        "chunk_id": 23,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_neuron",
+        "code": "def _is_neuron() -> bool:\n    return VLLM_TARGET_DEVICE == \"neuron\"",
+        "index_start": 425,
+        "index_end": 425
+    },
+    {
+        "chunk_id": 24,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_tpu",
+        "code": "def _is_tpu() -> bool:\n    return VLLM_TARGET_DEVICE == \"tpu\"",
+        "index_start": 429,
+        "index_end": 429
+    },
+    {
+        "chunk_id": 25,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_cpu",
+        "code": "def _is_cpu() -> bool:\n    return VLLM_TARGET_DEVICE == \"cpu\"",
+        "index_start": 433,
+        "index_end": 433
+    },
+    {
+        "chunk_id": 26,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_is_xpu",
+        "code": "def _is_xpu() -> bool:\n    return VLLM_TARGET_DEVICE == \"xpu\"",
+        "index_start": 437,
+        "index_end": 437
+    },
+    {
+        "chunk_id": 27,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "_build_custom_ops",
+        "code": "def _build_custom_ops() -> bool:\n    return _is_cuda() or _is_hip() or _is_cpu()",
+        "index_start": 441,
+        "index_end": 441
+    },
+    {
+        "chunk_id": 28,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_rocm_version",
+        "code": "def get_rocm_version():\n    # Get the Rocm version from the ROCM_HOME/bin/librocm-core.so\n    # see https://github.com/ROCm/rocm-core/blob/d11f5c20d500f729c393680a01fa902ebf92094b/rocm_version.cpp#L21\n    try:\n        librocm_core_file = Path(ROCM_HOME) / \"lib\" / \"librocm-core.so\"\n        if not librocm_core_file.is_file():\n            return None\n        librocm_core = ctypes.CDLL(librocm_core_file)\n        VerErrors = ctypes.c_uint32\n        get_rocm_core_version = librocm_core.getROCmVersion\n        get_rocm_core_version.restype = VerErrors\n        get_rocm_core_version.argtypes = [\n            ctypes.POINTER(ctypes.c_uint32),\n            ctypes.POINTER(ctypes.c_uint32),\n            ctypes.POINTER(ctypes.c_uint32),\n        ]\n        major = ctypes.c_uint32()\n        minor = ctypes.c_uint32()\n        patch = ctypes.c_uint32()\n\n        if (get_rocm_core_version(ctypes.byref(major), ctypes.byref(minor),\n                                  ctypes.byref(patch)) == 0):\n            return f\"{major.value}.{minor.value}.{patch.value}\"\n        return None\n    except Exception:\n        return None",
+        "index_start": 445,
+        "index_end": 445
+    },
+    {
+        "chunk_id": 29,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_neuronxcc_version",
+        "code": "def get_neuronxcc_version():\n    import sysconfig\n    site_dir = sysconfig.get_paths()[\"purelib\"]\n    version_file = os.path.join(site_dir, \"neuronxcc\", \"version\",\n                                \"__init__.py\")\n\n    # Check if the command was executed successfully\n    with open(version_file) as fp:\n        content = fp.read()\n\n    # Extract the version using a regular expression\n    match = re.search(r\"__version__ = '(\\S+)'\", content)\n    if match:\n        # Return the version string\n        return match.group(1)\n    else:\n        raise RuntimeError(\"Could not find Neuron version in the output\")",
+        "index_start": 473,
+        "index_end": 473
+    },
+    {
+        "chunk_id": 30,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_nvcc_cuda_version",
+        "code": "def get_nvcc_cuda_version() -> Version:\n    \"\"\"Get the CUDA version from nvcc.\n\n    Adapted from https://github.com/NVIDIA/apex/blob/8b7a1ff183741dd8f9b87e7bafd04cfde99cea28/setup.py\n    \"\"\"\n    assert CUDA_HOME is not None, \"CUDA_HOME is not set\"\n    nvcc_output = subprocess.check_output([CUDA_HOME + \"/bin/nvcc\", \"-V\"],\n                                          universal_newlines=True)\n    output = nvcc_output.split()\n    release_idx = output.index(\"release\") + 1\n    nvcc_cuda_version = parse(output[release_idx].split(\",\")[0])\n    return nvcc_cuda_version",
+        "index_start": 492,
+        "index_end": 492
+    },
+    {
+        "chunk_id": 31,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_gaudi_sw_version",
+        "code": "def get_gaudi_sw_version():\n    \"\"\"\n    Returns the driver version.\n    \"\"\"\n    # Enable console printing for `hl-smi` check\n    output = subprocess.run(\"hl-smi\",\n                            shell=True,\n                            text=True,\n                            capture_output=True,\n                            env={\"ENABLE_CONSOLE\": \"true\"})\n    if output.returncode == 0 and output.stdout:\n        return output.stdout.split(\"\\n\")[2].replace(\n            \" \", \"\").split(\":\")[1][:-1].split(\"-\")[0]\n    return \"0.0.0\"",
+        "index_start": 506,
+        "index_end": 506
+    },
+    {
+        "chunk_id": 32,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_vllm_version",
+        "code": "def get_vllm_version() -> str:\n    version = get_version(write_to=\"vllm/_version.py\")\n    sep = \"+\" if \"+\" not in version else \".\"  # dev versions might contain +\n\n    if _no_device():\n        if envs.VLLM_TARGET_DEVICE == \"empty\":\n            version += f\"{sep}empty\"\n    elif _is_cuda():\n        if envs.VLLM_USE_PRECOMPILED:\n            version += f\"{sep}precompiled\"\n        else:\n            cuda_version = str(get_nvcc_cuda_version())\n            if cuda_version != MAIN_CUDA_VERSION:\n                cuda_version_str = cuda_version.replace(\".\", \"\")[:3]\n                # skip this for source tarball, required for pypi\n                if \"sdist\" not in sys.argv:\n                    version += f\"{sep}cu{cuda_version_str}\"\n    elif _is_hip():\n        # Get the Rocm Version\n        rocm_version = get_rocm_version() or torch.version.hip\n        if rocm_version and rocm_version != MAIN_CUDA_VERSION:\n            version += f\"{sep}rocm{rocm_version.replace('.', '')[:3]}\"\n    elif _is_neuron():\n        # Get the Neuron version\n        neuron_version = str(get_neuronxcc_version())\n        if neuron_version != MAIN_CUDA_VERSION:\n            neuron_version_str = neuron_version.replace(\".\", \"\")[:3]\n            version += f\"{sep}neuron{neuron_version_str}\"\n    elif _is_tpu():\n        version += f\"{sep}tpu\"\n    elif _is_cpu():\n        if envs.VLLM_TARGET_DEVICE == \"cpu\":\n            version += f\"{sep}cpu\"\n    elif _is_xpu():\n        version += f\"{sep}xpu\"\n    else:\n        raise RuntimeError(\"Unknown runtime environment\")\n\n    return version",
+        "index_start": 522,
+        "index_end": 522
+    },
+    {
+        "chunk_id": 33,
+        "file": "data/raw/vllm-0.10.1/setup.py",
+        "class_name": "",
+        "function_name": "get_requirements",
+        "code": "def get_requirements() -> list[str]:\n    \"\"\"Get Python package dependencies from requirements.txt.\"\"\"\n    requirements_dir = ROOT_DIR / \"requirements\"\n\n    def _read_requirements(filename: str) -> list[str]:\n        with open(requirements_dir / filename) as f:\n            requirements = f.read().strip().split(\"\\n\")\n        resolved_requirements = []\n        for line in requirements:\n            if line.startswith(\"-r \"):\n                resolved_requirements += _read_requirements(line.split()[1])\n            elif not line.startswith(\"--\") and not line.startswith(\n                    \"#\") and line.strip() != \"\":\n                resolved_requirements.append(line)\n        return resolved_requirements\n\n    if _no_device():\n        requirements = _read_requirements(\"common.txt\")\n    elif _is_cuda():\n        requirements = _read_requirements(\"cuda.txt\")\n        cuda_major, cuda_minor = torch.version.cuda.split(\".\")\n        modified_requirements = []\n        for req in requirements:\n            if (\"vllm-flash-attn\" in req and cuda_major != \"12\"):\n                # vllm-flash-attn is built only for CUDA 12.x.\n                # Skip for other versions.\n                continue\n            modified_requirements.append(req)\n        requirements = modified_requirements\n    elif _is_hip():\n        requirements = _read_requirements(\"rocm.txt\")\n    elif _is_neuron():\n        requirements = _read_requirements(\"neuron.txt\")\n    elif _is_tpu():\n        requirements = _read_requirements(\"tpu.txt\")\n    elif _is_cpu():\n        requirements = _read_requirements(\"cpu.txt\")\n    elif _is_xpu():\n        requirements = _read_requirements(\"xpu.txt\")\n    else:\n        raise ValueError(\n            \"Unsupported platform, please use CUDA, ROCm, Neuron, or CPU.\")\n    return requirements",
+        "index_start": 563,
+        "index_end": 563
     }
 ]
